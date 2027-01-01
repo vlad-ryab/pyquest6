@@ -5,7 +5,6 @@ import {
   loadQuizDrafts, saveQuizDraft, deleteQuizDraft,
   downloadPyFile, readPyFile
 } from './storage.js';
-import { getSavedLang, setSavedLang, loadDrafts, saveDraft, deleteDraft, downloadPyFile, readPyFile } from './storage.js';
 import { ensureSkulptLoaded, runPython } from './python-engine.js';
 import { translateError } from './error-helper.js';
 import { gradeMission } from './checker.js';
@@ -41,7 +40,7 @@ const state = {
   autoTimer: null,
   hintOpen: false,
   scratchOpen: false,
-  localFlags: {}, // { [missionId]: { used_hint, used_scratch_bridge, attempts_count } }
+  localFlags: {},
   authMode: 'login',
   autosaveTimer: null,
   lastGrade: null,
@@ -127,7 +126,6 @@ function applyStaticLabels() {
 
   $('guestBannerText').textContent = t(L, 'guestBanner');
   $('btnGuestLogin').textContent = t(L, 'loginBtn');
-  $('logoutBtn')?.remove?.();
   $('btnLogout').textContent = t(L, 'logoutBtn');
 
   $('storyLabel').textContent = t(L, 'storyLabel');
@@ -689,7 +687,6 @@ async function handleQuizComplete(result) {
 }
 
 async function handleQuizSkip(result) {
-  // Не пишем повторный skip подряд, если последний статус уже skipped
   const prev = state.quizMap[MOD.quizId];
   if (!prev) {
     state.quizMap[MOD.quizId] = { ...result, score: null };
@@ -834,7 +831,6 @@ function wireEvents() {
     clearFeedback();
   };
 
-  // Stepper controls
   $('btnStepStart').onclick = () => { stopAutoStep(); renderTraceStep(0); };
   $('btnStepPrev').onclick = () => { stopAutoStep(); renderTraceStep(state.traceIdx - 1); };
   $('btnStepNext').onclick = () => { stopAutoStep(); renderTraceStep(state.traceIdx + 1); };
@@ -852,7 +848,6 @@ function wireEvents() {
     $('btnStepAuto').textContent = t(state.lang, 'stepperPause');
   };
 
-  // Auth modal
   const openAuth = () => { setAuthMode('login'); $('authModal').classList.remove('is-hidden'); };
   $('btnAuthOpen').onclick = () => { if (!state.profile) openAuth(); };
   $('btnGuestLogin').onclick = openAuth;
