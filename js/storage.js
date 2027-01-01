@@ -70,3 +70,32 @@ export function readPyFile(file) {
     reader.readAsText(file, 'UTF-8');
   });
 }
+
+function quizDraftsKey(userId) {
+  return `pyquest6_quiz_drafts_${userId || 'guest'}`;
+}
+
+export function loadQuizDrafts(userId) {
+  try {
+    const raw = localStorage.getItem(quizDraftsKey(userId));
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveQuizDraft(userId, quizId, answers) {
+  try {
+    const drafts = loadQuizDrafts(userId);
+    drafts[quizId] = answers;
+    localStorage.setItem(quizDraftsKey(userId), JSON.stringify(drafts));
+  } catch {}
+}
+
+export function deleteQuizDraft(userId, quizId) {
+  try {
+    const drafts = loadQuizDrafts(userId);
+    delete drafts[quizId];
+    localStorage.setItem(quizDraftsKey(userId), JSON.stringify(drafts));
+  } catch {}
+}
