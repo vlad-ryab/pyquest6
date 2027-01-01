@@ -114,6 +114,7 @@ function updateEngineBadge() {
 
 function applyStaticLabels() {
   const L = state.lang;
+  $('btnTeacherPanel').textContent = t(L, 'teacherPanelBtn');
   $('siteTitle').textContent = t(L, 'siteTitle');
   $('siteSubtitle').textContent = t(L, 'siteSubtitle');
   $('btnLangRu').classList.toggle('is-active', L === 'ru');
@@ -195,11 +196,13 @@ function updateHeaderProfile() {
     $('btnLogout').classList.remove('is-hidden');
     $('guestBanner').classList.add('is-hidden');
     $('syncStatus').textContent = t(state.lang, 'savedCloud');
+    $('btnTeacherPanel').classList.toggle('is-hidden', state.profile.role !== 'teacher');
   } else {
     $('btnAuthOpen').textContent = t(state.lang, 'loginBtn');
     $('btnLogout').classList.add('is-hidden');
     $('guestBanner').classList.remove('is-hidden');
     $('syncStatus').textContent = t(state.lang, 'savedLocal');
+    $('btnTeacherPanel').classList.add('is-hidden');
   }
 }
 
