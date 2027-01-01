@@ -1,4 +1,10 @@
 import { CONFIG } from './config.js';
+import {
+  getSavedLang, setSavedLang,
+  loadDrafts, saveDraft, deleteDraft,
+  loadQuizDrafts, saveQuizDraft, deleteQuizDraft,
+  downloadPyFile, readPyFile
+} from './storage.js';
 import { getSavedLang, setSavedLang, loadDrafts, saveDraft, deleteDraft, downloadPyFile, readPyFile } from './storage.js';
 import { ensureSkulptLoaded, runPython } from './python-engine.js';
 import { translateError } from './error-helper.js';
@@ -25,6 +31,7 @@ const state = {
   progressMap: {},
   quizMap: {},
   drafts: loadDrafts(null),
+  quizDrafts: loadQuizDrafts(null),
   sandboxCode: MOD.sandboxPresets[0].code,
   sandboxStdin: MOD.sandboxPresets[0].stdin,
   skulptSource: null,
@@ -58,7 +65,9 @@ const lecturePlayer = createLecturePlayer($('viewLecture'), {
 const quizRunner = createQuizRunner($('viewQuiz'), {
   onComplete: handleQuizComplete,
   onSkip: handleQuizSkip,
-  onGoPractice: () => switchStage('practice')
+  onGoPractice: () => switchStage('practice'),
+  onProgress: handleQuizProgress,
+  onReset: handleQuizReset
 });
 
 function showToast(msg, isError = false) {
@@ -352,7 +361,9 @@ function switchStage(stage) {
   $('viewPractice').classList.toggle('is-hidden', stage !== 'practice' && stage !== 'sandbox');
 
   if (stage === 'lecture') lecturePlayer.setLang(state.lang);
-  if (stage === 'quiz') quizRunner.setData(MOD.quiz, state.quizMap[MOD.quizId], state.lang);
+  if (stage === 'quiz') {
+    quizRunner.setData(MOD.quiz, state.quizMap[MOD.quizId], state.lang, state.quizDrafts[MOD.quizId]);
+  }
   if (stage === 'practice' || stage === 'sandbox') {
     renderWorkspaceContent();
     clearFeedback();
@@ -651,13 +662,29 @@ async function handleCheckMission() {
   }
 }
 
+function handleQuizProgress(quizId, answers) {
+  state.quizDrafts[quizId] = { ...answers };
+  saveQuizDraft(state.profile?.id, quizId, state.quizDrafts[quizId]);
+}
+
+function handleQuizReset(quizId) {
+  delete state.quizDrafts[quizId];
+  deleteQuizDraft(state.profile?.id, quizId);
+}
+
 async function handleQuizComplete(result) {
   state.quizMap[MOD.quizId] = result;
   quizRunner.setRecord(result);
   updateStageTabs();
   if (state.profile) {
     const r = await saveQuizResult(state.profile.id, MOD.quizId, result);
-    if (!r.ok) showToast(t(state.lang, 'syncError'), true);
+    if (r.ok) {
+      deleteQuizDraft(state.profile.id, MOD.quizId);
+    } else {
+      showToast(t(state.lang, 'syncError'), true);
+    }
+  } else {
+    deleteQuizDraft(null, MOD.quizId);
   }
 }
 
@@ -727,8 +754,12 @@ async function restoreSession() {
     state.quizMap = {};
     state.localFlags = {};
     state.drafts = loadDrafts(null);
+    state.quizDrafts = loadQuizDrafts(null);
     updateHeaderProfile();
     updateStageTabs();
+    if (state.stage === 'quiz') {
+      quizRunner.setData(MOD.quiz, null, state.lang, state.quizDrafts[MOD.quizId]);
+    }
     return;
   }
   state.profile = bundle.profile;
@@ -736,9 +767,12 @@ async function restoreSession() {
   state.quizMap = bundle.quizMap;
   state.localFlags = {};
   state.drafts = loadDrafts(bundle.profile.id);
+  state.quizDrafts = loadQuizDrafts(bundle.profile.id);
   updateHeaderProfile();
   updateStageTabs();
-  if (state.stage === 'quiz') quizRunner.setRecord(state.quizMap[MOD.quizId]);
+  if (state.stage === 'quiz') {
+    quizRunner.setData(MOD.quiz, state.quizMap[MOD.quizId], state.lang, state.quizDrafts[MOD.quizId]);
+  }
   if (state.stage === 'practice') renderWorkspaceContent();
 }
 
@@ -832,9 +866,12 @@ function wireEvents() {
     state.quizMap = {};
     state.localFlags = {};
     state.drafts = loadDrafts(null);
+    state.quizDrafts = loadQuizDrafts(null);
     updateHeaderProfile();
     updateStageTabs();
-    if (state.stage === 'quiz') quizRunner.setRecord(null);
+    if (state.stage === 'quiz') {
+      quizRunner.setData(MOD.quiz, null, state.lang, state.quizDrafts[MOD.quizId]);
+    }
     if (state.stage === 'practice') renderWorkspaceContent();
     showToast(t(state.lang, 'logoutToast'));
   };
@@ -899,7 +936,7 @@ async function init() {
   wireEvents();
   applyStaticLabels();
   lecturePlayer.setData(MOD, state.lang);
-  quizRunner.setData(MOD.quiz, null, state.lang);
+  quizRunner.setData(MOD.quiz, null, state.lang, state.quizDrafts[MOD.quizId]);
   switchStage('lecture');
 
   ensureSkulptLoaded().then((status) => {
