@@ -1,11 +1,23 @@
 import { escapeHtml, pick, t } from './i18n.js';
 
-export function createQuizRunner(containerEl, { onComplete, onSkip, onGoPractice }) {
+export function createQuizRunner(containerEl, { onComplete, onSkip, onGoPractice, onProgress, onReset }) {
   let quizData = null;
   let lang = 'ru';
   let answers = {};
   let prevRecord = null;
   let savedCurrent = false;
+
+  function sanitizeAnswers(quiz, raw) {
+    const clean = {};
+    if (!quiz || !raw || typeof raw !== 'object') return clean;
+    for (const q of quiz.questions) {
+      const val = raw[q.id];
+      if (Number.isInteger(val) && val >= 0 && val < q.options.length) {
+        clean[q.id] = val;
+      }
+    }
+    return clean;
+  }
 
   function render() {
     if (!quizData) return;
@@ -22,6 +34,14 @@ export function createQuizRunner(containerEl, { onComplete, onSkip, onGoPractice
       }
     }
 
+    const partialBadge = (answeredCount > 0 && answeredCount < total)
+      ? `<span class="badge badge-amber">${escapeHtml(t(lang, 'quizDraftHint'))}</span>`
+      : '';
+
+    const topSkipBtn = answeredCount < total
+      ? `<button type="button" class="btn btn-skip btn-sm" id="btnSkipQuizTop">${escapeHtml(t(lang, 'quizSkipBtn'))}</button>`
+      : '';
+
     containerEl.innerHTML = `
       <div class="card quiz-shell">
         <div class="quiz-head">
@@ -30,12 +50,15 @@ export function createQuizRunner(containerEl, { onComplete, onSkip, onGoPractice
             <h2>${escapeHtml(pick(quizData.title, lang))}</h2>
             <p class="brand-sub">${escapeHtml(pick(quizData.desc, lang))}</p>
           </div>
-          <button type="button" class="btn btn-skip btn-sm" id="btnSkipQuizTop">${escapeHtml(t(lang, 'quizSkipBtn'))}</button>
+          ${topSkipBtn}
         </div>
 
         ${prevBanner}
 
-        <div class="badge badge-neutral">${escapeHtml(t(lang, 'quizProgress', { answered: answeredCount, total, score }))}</div>
+        <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px">
+          <div class="badge badge-neutral">${escapeHtml(t(lang, 'quizProgress', { answered: answeredCount, total, score }))}</div>
+          ${partialBadge}
+        </div>
 
         <div class="quiz-list">
           ${quizData.questions.map((item) => {
@@ -63,7 +86,10 @@ export function createQuizRunner(containerEl, { onComplete, onSkip, onGoPractice
 
         <div class="quiz-footer">
           ${answeredCount === total
-            ? `<span class="badge badge-emerald">${escapeHtml(t(lang, 'quizDoneMsg', { score, total }))}</span>`
+            ? `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                 <span class="badge badge-emerald">${escapeHtml(t(lang, 'quizDoneMsg', { score, total }))}</span>
+                 <button type="button" class="btn btn-ghost btn-sm" id="btnRetryQuiz">${escapeHtml(t(lang, 'quizRetryBtn'))}</button>
+               </div>`
             : `<button type="button" class="btn btn-skip btn-sm" id="btnSkipQuizBottom">${escapeHtml(t(lang, 'quizSkipBtn'))}</button>`}
           <button type="button" class="btn btn-primary" id="btnQuizGoPractice">${escapeHtml(t(lang, 'quizToPracticeBtn'))}</button>
         </div>
@@ -76,6 +102,7 @@ export function createQuizRunner(containerEl, { onComplete, onSkip, onGoPractice
         if (answers[qid] !== undefined) return;
         answers[qid] = Number(btn.dataset.opt);
         const nowAnswered = Object.keys(answers).length;
+        onProgress?.(quizData.id, { ...answers });
         render();
 
         if (nowAnswered === total && !savedCurrent) {
@@ -102,19 +129,28 @@ export function createQuizRunner(containerEl, { onComplete, onSkip, onGoPractice
     };
     const skipTop = containerEl.querySelector('#btnSkipQuizTop');
     const skipBottom = containerEl.querySelector('#btnSkipQuizBottom');
+    const retryBtn = containerEl.querySelector('#btnRetryQuiz');
     const toPractice = containerEl.querySelector('#btnQuizGoPractice');
     if (skipTop) skipTop.onclick = handleSkip;
     if (skipBottom) skipBottom.onclick = handleSkip;
+    if (retryBtn) {
+      retryBtn.onclick = () => {
+        answers = {};
+        savedCurrent = false;
+        onReset?.(quizData.id);
+        render();
+      };
+    }
     if (toPractice) toPractice.onclick = () => onGoPractice?.();
   }
 
   return {
-    setData: (quiz, record, currentLang) => {
+    setData: (quiz, record, currentLang, initialAnswers = null) => {
       quizData = quiz;
       prevRecord = record || null;
       lang = currentLang;
-      answers = {};
-      savedCurrent = false;
+      answers = sanitizeAnswers(quiz, initialAnswers);
+      savedCurrent = Boolean(quiz && quiz.questions.length > 0 && Object.keys(answers).length === quiz.questions.length);
       render();
     },
     setRecord: (record) => {
