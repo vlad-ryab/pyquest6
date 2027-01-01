@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PyQuest 6 — Панель учителя</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./css/styles.css">
+  <link rel="stylesheet" href="./css/teacher.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <!-- Экран входа, если учитель не авторизован -->
+  <section id="teacherLoginView" class="t-center-wrap is-hidden">
+    <div class="card t-auth-card">
+      <div class="brand" style="margin-bottom:16px">
+        <div class="brand-logo">Py6</div>
+        <div>
+          <h1 style="margin:0;font-size:18px">Панель учителя</h1>
+          <p class="brand-sub">Вход в журнал PyQuest 6</p>
+        </div>
+      </div>
+
+      <form id="teacherLoginForm">
+        <div class="field">
+          <label for="tLogin">Логин учителя</label>
+          <input id="tLogin" type="text" required autocomplete="username" placeholder="vlad_admin">
+        </div>
+        <div class="field">
+          <label for="tPassword">Пароль</label>
+          <input id="tPassword" type="password" required autocomplete="current-password" placeholder="••••••">
+        </div>
+        <div id="tLoginErr" class="auth-error is-hidden"></div>
+        <button type="submit" id="tLoginSubmit" class="btn btn-primary btn-block">Войти в панель</button>
+      </form>
+
+      <div style="margin-top:14px;text-align:center">
+        <a href="./index.html" class="t-back-link">← Вернуться к курсу</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Заглушка, если открыл ученик -->
+  <section id="teacherDeniedView" class="t-center-wrap is-hidden">
+    <div class="card t-auth-card" style="text-align:center">
+      <div class="celebrate-icon" style="background:var(--rose-soft);color:var(--rose)">!</div>
+      <h2 style="margin:0 0 8px">Доступ закрыт</h2>
+      <p id="tDeniedText" class="prose" style="color:var(--muted);margin-bottom:16px">
+        Эта страница доступна только аккаунтам с ролью учителя.
+      </p>
+      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+        <a href="./index.html" class="btn btn-primary">← К тренажёру</a>
+        <button type="button" id="tDeniedLogout" class="btn btn-ghost">Выйти</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Основной интерфейс панели учителя -->
+  <div id="teacherAppView" class="is-hidden" style="display:flex;flex-direction:column;min-height:100vh">
+    <header class="site-header">
+      <div class="container header-inner">
+        <div class="brand">
+          <div class="brand-logo">Py6</div>
+          <div>
+            <div class="brand-row">
+              <h1>PyQuest 6 · Панель учителя</h1>
+              <span id="tUserBadge" class="badge badge-indigo">Учитель</span>
+            </div>
+            <p class="brand-sub">Журнал оценок РК (1–10), встроенные тесты, ошибки и коды классов</p>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <a href="./index.html" class="btn btn-soft btn-sm">← К курсу</a>
+          <button type="button" id="tRefreshBtn" class="btn btn-ghost btn-sm">↻ Обновить</button>
+          <button type="button" id="tLogoutBtn" class="btn btn-ghost btn-sm">Выйти</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container main-content">
+      <!-- KPI-сводка -->
+      <div id="tKpiGrid" class="t-kpi-grid"></div>
+
+      <!-- Панель фильтров и вкладок -->
+      <div class="t-toolbar card">
+        <div class="stage-tabs">
+          <button type="button" id="tTabMatrix" class="stage-tab is-active" data-tab="matrix">Журнал класса</button>
+          <button type="button" id="tTabAnalytics" class="stage-tab" data-tab="analytics">Аналитика ошибок и тестов</button>
+          <button type="button" id="tTabCodes" class="stage-tab" data-tab="codes">Коды классов</button>
+        </div>
+
+        <div class="t-filters">
+          <select id="tClassFilter" class="t-select" aria-label="Фильтр по классу">
+            <option value="all">Все классы</option>
+          </select>
+          <input id="tSearchInput" type="search" class="t-search" placeholder="Поиск по ФИО или логину...">
+          <button type="button" id="tExportCsvBtn" class="btn btn-success btn-sm">↓ Экспорт CSV (Excel)</button>
+        </div>
+      </div>
+
+      <!-- Вкладка 1: Матрица класса -->
+      <section id="tViewMatrix" class="card t-panel">
+        <div class="t-panel-head">
+          <div>
+            <h2>Сводный журнал (шкала 1–10 РК)</h2>
+            <p class="brand-sub">Кликните по строке или ячейке ученика, чтобы открыть подробную карточку, код и ручную правку оценки.</p>
+          </div>
+          <div class="t-legend">
+            <span class="t-score-pill lvl-high">8–10</span>
+            <span class="t-score-pill lvl-medium">4–7</span>
+            <span class="t-score-pill lvl-low">1–3</span>
+            <span class="badge badge-amber">Пропущен</span>
+            <span class="t-legend-note">✎ ручная оценка · 💡 подсказка · 🧩 Scratch</span>
+          </div>
+        </div>
+        <div id="tMatrixWrap" class="t-table-wrap"></div>
+      </section>
+
+      <!-- Вкладка 2: Аналитика -->
+      <section id="tViewAnalytics" class="is-hidden">
+        <div class="t-analytics-grid">
+          <div class="card t-panel">
+            <div class="t-panel-head">
+              <div>
+                <h2>Топ ошибок в коде</h2>
+                <p id="tAnalyticsClassLabel" class="brand-sub"></p>
+              </div>
+            </div>
+            <div id="tErrorsWrap"></div>
+          </div>
+
+          <div class="card t-panel">
+            <div class="t-panel-head">
+              <div>
+                <h2>Результаты и пропуски тестов</h2>
+                <p class="brand-sub">Пропуски не снижают средний балл (в БД score = NULL).</p>
+              </div>
+            </div>
+            <div id="tQuizAnalyticsWrap"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Вкладка 3: Коды классов -->
+      <section id="tViewCodes" class="is-hidden">
+        <div class="card t-panel" style="max-width:760px">
+          <div class="t-panel-head">
+            <div>
+              <h2>Управление кодами классов</h2>
+              <p class="brand-sub">Ученики используют код только при регистрации; название класса подставляется автоматически.</p>
+            </div>
+          </div>
+
+          <form id="tCodeForm" class="t-code-form">
+            <input id="tNewCode" type="text" required placeholder="Код (напр. PY6V-2027)" maxlength="24">
+            <input id="tNewClassName" type="text" required placeholder="Класс (напр. 6В)" maxlength="20">
+            <button type="submit" class="btn btn-primary btn-sm">+ Добавить код</button>
+          </form>
+          <div id="tCodeErr" class="auth-error is-hidden" style="margin-top:8px"></div>
+
+          <div class="t-table-wrap" style="margin-top:14px">
+            <table class="t-table">
+              <thead>
+                <tr>
+                  <th>Код класса</th>
+                  <th>Класс</th>
+                  <th>Учеников</th>
+                  <th>Статус</th>
+                  <th>Действие</th>
+                </tr>
+              </thead>
+              <tbody id="tCodesTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Модальная карточка ученика -->
+  <div id="tStudentModal" class="modal-backdrop is-hidden">
+    <div class="modal-card t-modal-wide">
+      <div class="modal-head">
+        <div>
+          <span class="badge badge-indigo">Карточка ученика</span>
+          <h3 id="tStudentModalTitle"></h3>
+          <p id="tStudentModalSub" class="brand-sub"></p>
+        </div>
+        <button type="button" class="link-close-round" id="tCloseStudentModal">×</button>
+      </div>
+      <div id="tStudentModalBody" class="t-modal-body"></div>
+    </div>
+  </div>
+
+  <div id="tToast" class="toast is-hidden"></div>
+
+  <script type="module" src="./js/teacher.js"></script>
+</body>
+</html>
