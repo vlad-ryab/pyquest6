@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PyQuest 6 — Python для 6 класса</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./css/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <div class="brand-logo">Py6</div>
+        <div class="brand-text">
+          <div class="brand-row">
+            <h1 id="siteTitle">PyQuest 6</h1>
+            <span id="engineBadge" class="badge badge-neutral">Skulpt...</span>
+          </div>
+          <p id="siteSubtitle" class="brand-sub"></p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button type="button" id="btnLangRu" class="lang-btn is-active">RU</button>
+          <button type="button" id="btnLangKz" class="lang-btn">ҚАЗ</button>
+        </div>
+
+        <div class="stat-pill stat-rank">
+          <span id="rankLabel"></span>
+        </div>
+
+        <div class="stat-pill stat-xp">
+          <span id="xpCounter">0 XP</span>
+        </div>
+
+        <button type="button" id="btnAuthOpen" class="btn btn-soft"></button>
+        <button type="button" id="btnLogout" class="btn btn-ghost is-hidden"></button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="course-nav">
+    <div class="container nav-inner">
+      <div class="module-pills" id="modulePills">
+        <button type="button" class="module-pill is-active">§ 3.1</button>
+        <span class="module-pill is-locked" title="Скоро">§ 3.2</span>
+        <span class="module-pill is-locked" title="Скоро">§ 3.3</span>
+        <span class="module-pill is-locked" title="Скоро">§ 3.4</span>
+        <span class="module-pill is-locked" title="Скоро">§ 3.5–3.8</span>
+      </div>
+
+      <div class="stage-tabs" id="stageTabs">
+        <button type="button" class="stage-tab" data-stage="lecture" id="tabLecture"></button>
+        <button type="button" class="stage-tab" data-stage="quiz" id="tabQuiz"></button>
+        <button type="button" class="stage-tab" data-stage="practice" id="tabPractice"></button>
+        <button type="button" class="stage-tab" data-stage="sandbox" id="tabSandbox"></button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container main-content">
+    <div id="guestBanner" class="banner banner-info is-hidden">
+      <span id="guestBannerText"></span>
+      <button type="button" id="btnGuestLogin" class="btn btn-primary btn-sm"></button>
+    </div>
+
+    <!-- Этап 1: Лекция -->
+    <section id="viewLecture" class="stage-view is-hidden"></section>
+
+    <!-- Этап 2: Встроенный мини-тест -->
+    <section id="viewQuiz" class="stage-view is-hidden"></section>
+
+    <!-- Этап 3: Практика и Песочница -->
+    <section id="viewPractice" class="stage-view is-hidden">
+      <div class="mission-switcher" id="missionSwitcher"></div>
+
+      <div class="workspace-grid">
+        <!-- Левая колонка -->
+        <aside class="card mission-card">
+          <div class="mission-meta">
+            <span id="missionBadge" class="badge badge-indigo"></span>
+            <span id="missionScoreBadge" class="badge badge-neutral is-hidden"></span>
+            <span id="missionXpBadge" class="badge badge-amber"></span>
+          </div>
+
+          <h2 id="missionTitle" class="mission-title"></h2>
+          <p id="missionSubtitle" class="mission-subtitle"></p>
+
+          <div id="missionStoryBox" class="info-box">
+            <div class="info-box-label" id="storyLabel"></div>
+            <p id="missionStory"></p>
+          </div>
+
+          <div id="missionTaskBox" class="mission-block">
+            <h3 id="taskHeading" class="section-heading"></h3>
+            <div id="missionTask" class="prose"></div>
+
+            <div id="missionExampleBox" class="example-grid">
+              <div class="example-card">
+                <div class="example-label" id="exInputLabel"></div>
+                <pre id="exampleInput"></pre>
+              </div>
+              <div class="example-card">
+                <div class="example-label" id="exOutputLabel"></div>
+                <pre id="exampleOutput" class="text-emerald"></pre>
+              </div>
+            </div>
+          </div>
+
+          <div class="mission-block divider-top">
+            <h3 id="theoryHeading" class="section-heading"></h3>
+            <div id="missionTheory" class="prose"></div>
+          </div>
+
+          <div id="helperRow" class="helper-row">
+            <button type="button" id="btnToggleScratch" class="btn btn-purple"></button>
+            <button type="button" id="btnToggleHint" class="btn btn-amber"></button>
+          </div>
+
+          <div id="scratchPanel" class="helper-panel helper-purple is-hidden">
+            <div class="helper-panel-head">
+              <span id="scratchPanelTitle"></span>
+              <button type="button" class="link-close" id="btnCloseScratch">×</button>
+            </div>
+            <div id="scratchContent"></div>
+          </div>
+
+          <div id="hintPanel" class="helper-panel helper-amber is-hidden">
+            <div class="helper-panel-head">
+              <span id="hintPanelTitle"></span>
+              <button type="button" class="link-close" id="btnCloseHint">×</button>
+            </div>
+            <div id="hintContent" class="prose"></div>
+          </div>
+        </aside>
+
+        <!-- Правая колонка -->
+        <div class="editor-column">
+          <div class="card editor-card">
+            <div class="editor-toolbar">
+              <div class="toolbar-left">
+                <span class="dot dot-red"></span>
+                <span class="dot dot-yellow"></span>
+                <span class="dot dot-green"></span>
+                <span class="editor-filename" id="editorFilename">solution.py</span>
+                <span class="editor-hint" id="editorShortcutHint"></span>
+              </div>
+
+              <div class="toolbar-right">
+                <div id="sandboxPresets" class="preset-group is-hidden"></div>
+                <button type="button" id="btnSavePy" class="btn-tool btn-tool-accent"></button>
+                <button type="button" id="btnLoadPy" class="btn-tool"></button>
+                <input type="file" id="pyFileInput" accept=".py,.txt" class="is-hidden">
+                <button type="button" id="btnResetCode" class="btn-tool"></button>
+              </div>
+            </div>
+
+            <div id="resetConfirmBar" class="confirm-bar is-hidden">
+              <span id="resetConfirmText"></span>
+              <div class="confirm-actions">
+                <button type="button" id="btnConfirmReset" class="btn btn-amber-solid btn-sm"></button>
+                <button type="button" id="btnCancelReset" class="btn-tool btn-sm"></button>
+              </div>
+            </div>
+
+            <div id="codeEditorMount" class="code-editor-mount"></div>
+
+            <div class="editor-footer">
+              <div id="stdinWrap" class="stdin-wrap">
+                <label for="stdinInput" id="stdinLabel"></label>
+                <textarea id="stdinInput" rows="2" class="stdin-input"></textarea>
+              </div>
+
+              <div class="run-actions">
+                <button type="button" id="btnRunCode" class="btn btn-primary"></button>
+                <button type="button" id="btnCheckMission" class="btn btn-success"></button>
+                <span id="syncStatus" class="sync-status"></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Пошаговый плеер памяти -->
+          <div id="stepperCard" class="card stepper-card is-hidden">
+            <div class="stepper-row">
+              <div class="stepper-title-group">
+                <span class="stepper-label" id="stepperTitle"></span>
+                <span id="stepperInfo" class="stepper-info"></span>
+              </div>
+              <div class="stepper-controls">
+                <button type="button" id="btnStepStart" class="btn-step" title="С начала">⏮</button>
+                <button type="button" id="btnStepPrev" class="btn-step">◀</button>
+                <button type="button" id="btnStepAuto" class="btn-step btn-step-accent"></button>
+                <button type="button" id="btnStepNext" class="btn-step">▶</button>
+                <button type="button" id="btnStepEnd" class="btn-step" title="В конец">⏭</button>
+              </div>
+            </div>
+            <div id="stepperTip" class="stepper-tip"></div>
+          </div>
+
+          <!-- Память + 2D-сцена -->
+          <div class="telemetry-grid">
+            <div class="card telemetry-card">
+              <div class="telemetry-head">
+                <h4 id="memoryTitle"></h4>
+                <span id="memorySub" class="telemetry-tag"></span>
+              </div>
+              <div id="memoryGrid" class="memory-grid"></div>
+            </div>
+
+            <div class="card telemetry-card">
+              <div class="telemetry-head">
+                <h4 id="sceneTitle"></h4>
+                <span id="sceneTag" class="telemetry-tag telemetry-tag-indigo"></span>
+              </div>
+              <div id="sceneContainer" class="scene-container"></div>
+            </div>
+          </div>
+
+          <!-- Консоль -->
+          <div class="console-card">
+            <div class="console-head">
+              <span id="consoleTitle"></span>
+              <button type="button" id="btnClearConsole" class="console-clear"></button>
+            </div>
+            <pre id="consoleOutput" class="console-output"></pre>
+          </div>
+
+          <!-- Дружелюбный помощник по ошибкам -->
+          <div id="errorBox" class="error-card is-hidden">
+            <div class="error-icon">!</div>
+            <div class="error-body">
+              <div class="error-head">
+                <h4 id="errorHelperTitle"></h4>
+                <span id="errorTypeBadge" class="badge badge-rose"></span>
+              </div>
+              <p id="errorFriendlyText" class="error-friendly"></p>
+              <div id="errorTipText" class="error-tip"></div>
+              <details class="error-raw-details">
+                <summary id="errorRawSummary"></summary>
+                <pre id="errorRawText" class="error-raw"></pre>
+              </details>
+            </div>
+          </div>
+
+          <!-- Автооценка 1–10 РК и таблица тестов -->
+          <div id="gradingPanel" class="card grading-panel is-hidden">
+            <div class="grading-head">
+              <div class="grading-score-wrap">
+                <div id="gradeCircle" class="grade-circle">—</div>
+                <div>
+                  <div id="gradeTitle" class="grade-title"></div>
+                  <div id="gradeLevel" class="grade-level"></div>
+                </div>
+              </div>
+              <span id="testSummaryBadge" class="badge badge-neutral"></span>
+            </div>
+
+            <div id="criteriaGrid" class="criteria-grid"></div>
+            <div id="methodIssuesBox" class="method-issues is-hidden"></div>
+
+            <div class="table-wrap">
+              <table class="test-table">
+                <thead>
+                  <tr>
+                    <th id="thTest"></th>
+                    <th id="thInput"></th>
+                    <th id="thExpected"></th>
+                    <th id="thActual"></th>
+                    <th id="thStatus"></th>
+                  </tr>
+                </thead>
+                <tbody id="testResultsBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span id="footerLeft"></span>
+      <span id="footerRight"></span>
+    </div>
+  </footer>
+
+  <!-- Модальное окно входа/регистрации -->
+  <div id="authModal" class="modal-backdrop is-hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <span class="badge badge-indigo" id="authBadge">Supabase Auth</span>
+          <h3 id="authModalTitle"></h3>
+        </div>
+        <button type="button" class="link-close-round" id="btnCloseAuth">×</button>
+      </div>
+
+      <div class="auth-tabs">
+        <button type="button" class="auth-tab is-active" id="tabLoginMode"></button>
+        <button type="button" class="auth-tab" id="tabSignupMode"></button>
+      </div>
+
+      <form id="authForm" class="auth-form">
+        <div class="field">
+          <label for="authLogin" id="lblAuthLogin"></label>
+          <input id="authLogin" type="text" required autocomplete="username" placeholder="alihan_6a">
+        </div>
+
+        <div class="field">
+          <label for="authPassword" id="lblAuthPassword"></label>
+          <input id="authPassword" type="password" required minlength="6" autocomplete="current-password" placeholder="••••••">
+        </div>
+
+        <div id="signupExtraFields" class="is-hidden">
+          <div class="field">
+            <label for="authFullName" id="lblAuthFullName"></label>
+            <input id="authFullName" type="text" placeholder="Ахметов Алихан">
+          </div>
+          <div class="field">
+            <label for="authClassCode" id="lblAuthClassCode"></label>
+            <input id="authClassCode" type="text" placeholder="PY6A-2026">
+          </div>
+        </div>
+
+        <div id="authError" class="auth-error is-hidden"></div>
+        <p id="authHint" class="auth-hint"></p>
+
+        <button type="submit" id="btnAuthSubmit" class="btn btn-primary btn-block"></button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Модальное окно завершения миссии -->
+  <div id="celebrationModal" class="modal-backdrop is-hidden">
+    <div class="modal-card modal-center">
+      <div class="celebrate-icon">★</div>
+      <span id="celebrateXpBadge" class="badge badge-amber"></span>
+      <h3 id="celebrateTitle"></h3>
+      <p id="celebrateDesc" class="prose"></p>
+      <div class="modal-actions">
+        <button type="button" id="btnCelebrateStay" class="btn btn-soft"></button>
+        <button type="button" id="btnCelebrateNext" class="btn btn-primary"></button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast is-hidden"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
