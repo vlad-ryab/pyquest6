@@ -1,6 +1,6 @@
 export const CONFIG = {
-  SUPABASE_URL: 'https://ВАШ-ПРОЕКТ.supabase.co',
-  SUPABASE_KEY: 'ВАШ_ПУБЛИЧНЫЙ_КЛИЕНТСКИЙ_КЛЮЧ',
+  SUPABASE_URL: 'https://giensweplzoomafdtxiy.supabase.co',
+  SUPABASE_KEY: 'sb_publishable_qP0zcXzEhSFHgzwKkApzzQ_qlWTJBKD',
   AUTH_EMAIL_DOMAIN: 'pyquest.example',
 
   // Сначала пробуем локальный Skulpt (vendor/skulpt/), затем CDN-зеркала
